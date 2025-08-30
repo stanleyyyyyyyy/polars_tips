@@ -1,0 +1,707 @@
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/><title>Pandas &amp; Polars RAM-efficient Usage</title><style>
+/* cspell:disable-file */
+/* webkit printing magic: print all background colors */
+html {
+	-webkit-print-color-adjust: exact;
+}
+* {
+	box-sizing: border-box;
+	-webkit-print-color-adjust: exact;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+}
+@media only screen {
+	body {
+		margin: 2em auto;
+		max-width: 900px;
+		color: rgb(55, 53, 47);
+	}
+}
+
+body {
+	line-height: 1.5;
+	white-space: pre-wrap;
+}
+
+a,
+a.visited {
+	color: inherit;
+	text-decoration: underline;
+}
+
+.pdf-relative-link-path {
+	font-size: 80%;
+	color: #444;
+}
+
+h1,
+h2,
+h3 {
+	letter-spacing: -0.01em;
+	line-height: 1.2;
+	font-weight: 600;
+	margin-bottom: 0;
+}
+
+.page-title {
+	font-size: 2.5rem;
+	font-weight: 700;
+	margin-top: 0;
+	margin-bottom: 0.75em;
+}
+
+h1 {
+	font-size: 1.875rem;
+	margin-top: 1.875rem;
+}
+
+h2 {
+	font-size: 1.5rem;
+	margin-top: 1.5rem;
+}
+
+h3 {
+	font-size: 1.25rem;
+	margin-top: 1.25rem;
+}
+
+.source {
+	border: 1px solid #ddd;
+	border-radius: 3px;
+	padding: 1.5em;
+	word-break: break-all;
+}
+
+.callout {
+	border-radius: 3px;
+	padding: 1rem;
+}
+
+figure {
+	margin: 1.25em 0;
+	page-break-inside: avoid;
+}
+
+figcaption {
+	opacity: 0.5;
+	font-size: 85%;
+	margin-top: 0.5em;
+}
+
+mark {
+	background-color: transparent;
+}
+
+.indented {
+	padding-left: 1.5em;
+}
+
+hr {
+	background: transparent;
+	display: block;
+	width: 100%;
+	height: 1px;
+	visibility: visible;
+	border: none;
+	border-bottom: 1px solid rgba(55, 53, 47, 0.09);
+}
+
+img {
+	max-width: 100%;
+}
+
+@media only print {
+	img {
+		max-height: 100vh;
+		object-fit: contain;
+	}
+}
+
+@page {
+	margin: 1in;
+}
+
+.collection-content {
+	font-size: 0.875rem;
+}
+
+.column-list {
+	display: flex;
+	justify-content: space-between;
+}
+
+.column {
+	padding: 0 1em;
+}
+
+.column:first-child {
+	padding-left: 0;
+}
+
+.column:last-child {
+	padding-right: 0;
+}
+
+.table_of_contents-item {
+	display: block;
+	font-size: 0.875rem;
+	line-height: 1.3;
+	padding: 0.125rem;
+}
+
+.table_of_contents-indent-1 {
+	margin-left: 1.5rem;
+}
+
+.table_of_contents-indent-2 {
+	margin-left: 3rem;
+}
+
+.table_of_contents-indent-3 {
+	margin-left: 4.5rem;
+}
+
+.table_of_contents-link {
+	text-decoration: none;
+	opacity: 0.7;
+	border-bottom: 1px solid rgba(55, 53, 47, 0.18);
+}
+
+table,
+th,
+td {
+	border: 1px solid rgba(55, 53, 47, 0.09);
+	border-collapse: collapse;
+}
+
+table {
+	border-left: none;
+	border-right: none;
+}
+
+th,
+td {
+	font-weight: normal;
+	padding: 0.25em 0.5em;
+	line-height: 1.5;
+	min-height: 1.5em;
+	text-align: left;
+}
+
+th {
+	color: rgba(55, 53, 47, 0.6);
+}
+
+ol,
+ul {
+	margin: 0;
+	margin-block-start: 0.6em;
+	margin-block-end: 0.6em;
+}
+
+li > ol:first-child,
+li > ul:first-child {
+	margin-block-start: 0.6em;
+}
+
+ul > li {
+	list-style: disc;
+}
+
+ul.to-do-list {
+	padding-inline-start: 0;
+}
+
+ul.to-do-list > li {
+	list-style: none;
+}
+
+.to-do-children-checked {
+	text-decoration: line-through;
+	opacity: 0.375;
+}
+
+ul.toggle > li {
+	list-style: none;
+}
+
+ul {
+	padding-inline-start: 1.7em;
+}
+
+ul > li {
+	padding-left: 0.1em;
+}
+
+ol {
+	padding-inline-start: 1.6em;
+}
+
+ol > li {
+	padding-left: 0.2em;
+}
+
+.mono ol {
+	padding-inline-start: 2em;
+}
+
+.mono ol > li {
+	text-indent: -0.4em;
+}
+
+.toggle {
+	padding-inline-start: 0em;
+	list-style-type: none;
+}
+
+/* Indent toggle children */
+.toggle > li > details {
+	padding-left: 1.7em;
+}
+
+.toggle > li > details > summary {
+	margin-left: -1.1em;
+}
+
+.selected-value {
+	display: inline-block;
+	padding: 0 0.5em;
+	background: rgba(206, 205, 202, 0.5);
+	border-radius: 3px;
+	margin-right: 0.5em;
+	margin-top: 0.3em;
+	margin-bottom: 0.3em;
+	white-space: nowrap;
+}
+
+.collection-title {
+	display: inline-block;
+	margin-right: 1em;
+}
+
+.page-description {
+	margin-bottom: 2em;
+}
+
+.simple-table {
+	margin-top: 1em;
+	font-size: 0.875rem;
+	empty-cells: show;
+}
+.simple-table td {
+	height: 29px;
+	min-width: 120px;
+}
+
+.simple-table th {
+	height: 29px;
+	min-width: 120px;
+}
+
+.simple-table-header-color {
+	background: rgb(247, 246, 243);
+	color: black;
+}
+.simple-table-header {
+	font-weight: 500;
+}
+
+time {
+	opacity: 0.5;
+}
+
+.icon {
+	display: inline-block;
+	max-width: 1.2em;
+	max-height: 1.2em;
+	text-decoration: none;
+	vertical-align: text-bottom;
+	margin-right: 0.5em;
+}
+
+img.icon {
+	border-radius: 3px;
+}
+
+.user-icon {
+	width: 1.5em;
+	height: 1.5em;
+	border-radius: 100%;
+	margin-right: 0.5rem;
+}
+
+.user-icon-inner {
+	font-size: 0.8em;
+}
+
+.text-icon {
+	border: 1px solid #000;
+	text-align: center;
+}
+
+.page-cover-image {
+	display: block;
+	object-fit: cover;
+	width: 100%;
+	max-height: 30vh;
+}
+
+.page-header-icon {
+	font-size: 3rem;
+	margin-bottom: 1rem;
+}
+
+.page-header-icon-with-cover {
+	margin-top: -0.72em;
+	margin-left: 0.07em;
+}
+
+.page-header-icon img {
+	border-radius: 3px;
+}
+
+.link-to-page {
+	margin: 1em 0;
+	padding: 0;
+	border: none;
+	font-weight: 500;
+}
+
+p > .user {
+	opacity: 0.5;
+}
+
+td > .user,
+td > time {
+	white-space: nowrap;
+}
+
+input[type="checkbox"] {
+	transform: scale(1.5);
+	margin-right: 0.6em;
+	vertical-align: middle;
+}
+
+p {
+	margin-top: 0.5em;
+	margin-bottom: 0.5em;
+}
+
+.image {
+	border: none;
+	margin: 1.5em 0;
+	padding: 0;
+	border-radius: 0;
+	text-align: center;
+}
+
+.code,
+code {
+	background: rgba(135, 131, 120, 0.15);
+	border-radius: 3px;
+	padding: 0.2em 0.4em;
+	border-radius: 3px;
+	font-size: 85%;
+	tab-size: 2;
+}
+
+code {
+	color: #eb5757;
+}
+
+.code {
+	padding: 1.5em 1em;
+}
+
+.code-wrap {
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+
+.code > code {
+	background: none;
+	padding: 0;
+	font-size: 100%;
+	color: inherit;
+}
+
+blockquote {
+	font-size: 1.25em;
+	margin: 1em 0;
+	padding-left: 1em;
+	border-left: 3px solid rgb(55, 53, 47);
+}
+
+.bookmark {
+	text-decoration: none;
+	max-height: 8em;
+	padding: 0;
+	display: flex;
+	width: 100%;
+	align-items: stretch;
+}
+
+.bookmark-title {
+	font-size: 0.85em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	height: 1.75em;
+	white-space: nowrap;
+}
+
+.bookmark-text {
+	display: flex;
+	flex-direction: column;
+}
+
+.bookmark-info {
+	flex: 4 1 180px;
+	padding: 12px 14px 14px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+}
+
+.bookmark-image {
+	width: 33%;
+	flex: 1 1 180px;
+	display: block;
+	position: relative;
+	object-fit: cover;
+	border-radius: 1px;
+}
+
+.bookmark-description {
+	color: rgba(55, 53, 47, 0.6);
+	font-size: 0.75em;
+	overflow: hidden;
+	max-height: 4.5em;
+	word-break: break-word;
+}
+
+.bookmark-href {
+	font-size: 0.75em;
+	margin-top: 0.25em;
+}
+
+.sans { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol"; }
+.code { font-family: "SFMono-Regular", Menlo, Consolas, "PT Mono", "Liberation Mono", Courier, monospace; }
+.serif { font-family: Lyon-Text, Georgia, ui-serif, serif; }
+.mono { font-family: iawriter-mono, Nitti, Menlo, Courier, monospace; }
+.pdf .sans { font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol", 'Twemoji', 'Noto Color Emoji', 'Noto Sans CJK JP'; }
+.pdf:lang(zh-CN) .sans { font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol", 'Twemoji', 'Noto Color Emoji', 'Noto Sans CJK SC'; }
+.pdf:lang(zh-TW) .sans { font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol", 'Twemoji', 'Noto Color Emoji', 'Noto Sans CJK TC'; }
+.pdf:lang(ko-KR) .sans { font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol", 'Twemoji', 'Noto Color Emoji', 'Noto Sans CJK KR'; }
+.pdf .code { font-family: Source Code Pro, "SFMono-Regular", Menlo, Consolas, "PT Mono", "Liberation Mono", Courier, monospace, 'Twemoji', 'Noto Color Emoji', 'Noto Sans Mono CJK JP'; }
+.pdf:lang(zh-CN) .code { font-family: Source Code Pro, "SFMono-Regular", Menlo, Consolas, "PT Mono", "Liberation Mono", Courier, monospace, 'Twemoji', 'Noto Color Emoji', 'Noto Sans Mono CJK SC'; }
+.pdf:lang(zh-TW) .code { font-family: Source Code Pro, "SFMono-Regular", Menlo, Consolas, "PT Mono", "Liberation Mono", Courier, monospace, 'Twemoji', 'Noto Color Emoji', 'Noto Sans Mono CJK TC'; }
+.pdf:lang(ko-KR) .code { font-family: Source Code Pro, "SFMono-Regular", Menlo, Consolas, "PT Mono", "Liberation Mono", Courier, monospace, 'Twemoji', 'Noto Color Emoji', 'Noto Sans Mono CJK KR'; }
+.pdf .serif { font-family: PT Serif, Lyon-Text, Georgia, ui-serif, serif, 'Twemoji', 'Noto Color Emoji', 'Noto Serif CJK JP'; }
+.pdf:lang(zh-CN) .serif { font-family: PT Serif, Lyon-Text, Georgia, ui-serif, serif, 'Twemoji', 'Noto Color Emoji', 'Noto Serif CJK SC'; }
+.pdf:lang(zh-TW) .serif { font-family: PT Serif, Lyon-Text, Georgia, ui-serif, serif, 'Twemoji', 'Noto Color Emoji', 'Noto Serif CJK TC'; }
+.pdf:lang(ko-KR) .serif { font-family: PT Serif, Lyon-Text, Georgia, ui-serif, serif, 'Twemoji', 'Noto Color Emoji', 'Noto Serif CJK KR'; }
+.pdf .mono { font-family: PT Mono, iawriter-mono, Nitti, Menlo, Courier, monospace, 'Twemoji', 'Noto Color Emoji', 'Noto Sans Mono CJK JP'; }
+.pdf:lang(zh-CN) .mono { font-family: PT Mono, iawriter-mono, Nitti, Menlo, Courier, monospace, 'Twemoji', 'Noto Color Emoji', 'Noto Sans Mono CJK SC'; }
+.pdf:lang(zh-TW) .mono { font-family: PT Mono, iawriter-mono, Nitti, Menlo, Courier, monospace, 'Twemoji', 'Noto Color Emoji', 'Noto Sans Mono CJK TC'; }
+.pdf:lang(ko-KR) .mono { font-family: PT Mono, iawriter-mono, Nitti, Menlo, Courier, monospace, 'Twemoji', 'Noto Color Emoji', 'Noto Sans Mono CJK KR'; }
+.highlight-default {
+	color: rgba(50, 48, 44, 1);
+}
+.highlight-gray {
+	color: rgba(115, 114, 110, 1);
+	fill: rgba(115, 114, 110, 1);
+}
+.highlight-brown {
+	color: rgba(159, 107, 83, 1);
+	fill: rgba(159, 107, 83, 1);
+}
+.highlight-orange {
+	color: rgba(217, 115, 13, 1);
+	fill: rgba(217, 115, 13, 1);
+}
+.highlight-yellow {
+	color: rgba(203, 145, 47, 1);
+	fill: rgba(203, 145, 47, 1);
+}
+.highlight-teal {
+	color: rgba(68, 131, 97, 1);
+	fill: rgba(68, 131, 97, 1);
+}
+.highlight-blue {
+	color: rgba(51, 126, 169, 1);
+	fill: rgba(51, 126, 169, 1);
+}
+.highlight-purple {
+	color: rgba(144, 101, 176, 1);
+	fill: rgba(144, 101, 176, 1);
+}
+.highlight-pink {
+	color: rgba(193, 76, 138, 1);
+	fill: rgba(193, 76, 138, 1);
+}
+.highlight-red {
+	color: rgba(205, 60, 58, 1);
+	fill: rgba(205, 60, 58, 1);
+}
+.highlight-default_background {
+	color: rgba(50, 48, 44, 1);
+}
+.highlight-gray_background {
+	background: rgba(248, 248, 247, 1);
+}
+.highlight-brown_background {
+	background: rgba(244, 238, 238, 1);
+}
+.highlight-orange_background {
+	background: rgba(251, 236, 221, 1);
+}
+.highlight-yellow_background {
+	background: rgba(251, 243, 219, 1);
+}
+.highlight-teal_background {
+	background: rgba(237, 243, 236, 1);
+}
+.highlight-blue_background {
+	background: rgba(231, 243, 248, 1);
+}
+.highlight-purple_background {
+	background: rgba(248, 243, 252, 1);
+}
+.highlight-pink_background {
+	background: rgba(252, 241, 246, 1);
+}
+.highlight-red_background {
+	background: rgba(253, 235, 236, 1);
+}
+.block-color-default {
+	color: inherit;
+	fill: inherit;
+}
+.block-color-gray {
+	color: rgba(115, 114, 110, 1);
+	fill: rgba(115, 114, 110, 1);
+}
+.block-color-brown {
+	color: rgba(159, 107, 83, 1);
+	fill: rgba(159, 107, 83, 1);
+}
+.block-color-orange {
+	color: rgba(217, 115, 13, 1);
+	fill: rgba(217, 115, 13, 1);
+}
+.block-color-yellow {
+	color: rgba(203, 145, 47, 1);
+	fill: rgba(203, 145, 47, 1);
+}
+.block-color-teal {
+	color: rgba(68, 131, 97, 1);
+	fill: rgba(68, 131, 97, 1);
+}
+.block-color-blue {
+	color: rgba(51, 126, 169, 1);
+	fill: rgba(51, 126, 169, 1);
+}
+.block-color-purple {
+	color: rgba(144, 101, 176, 1);
+	fill: rgba(144, 101, 176, 1);
+}
+.block-color-pink {
+	color: rgba(193, 76, 138, 1);
+	fill: rgba(193, 76, 138, 1);
+}
+.block-color-red {
+	color: rgba(205, 60, 58, 1);
+	fill: rgba(205, 60, 58, 1);
+}
+.block-color-default_background {
+	color: inherit;
+	fill: inherit;
+}
+.block-color-gray_background {
+	background: rgba(248, 248, 247, 1);
+}
+.block-color-brown_background {
+	background: rgba(244, 238, 238, 1);
+}
+.block-color-orange_background {
+	background: rgba(251, 236, 221, 1);
+}
+.block-color-yellow_background {
+	background: rgba(251, 243, 219, 1);
+}
+.block-color-teal_background {
+	background: rgba(237, 243, 236, 1);
+}
+.block-color-blue_background {
+	background: rgba(231, 243, 248, 1);
+}
+.block-color-purple_background {
+	background: rgba(248, 243, 252, 1);
+}
+.block-color-pink_background {
+	background: rgba(252, 241, 246, 1);
+}
+.block-color-red_background {
+	background: rgba(253, 235, 236, 1);
+}
+.select-value-color-default { background-color: rgba(84, 72, 49, 0.08); }
+.select-value-color-gray { background-color: rgba(84, 72, 49, 0.15); }
+.select-value-color-brown { background-color: rgba(210, 162, 141, 0.35); }
+.select-value-color-orange { background-color: rgba(224, 124, 57, 0.27); }
+.select-value-color-yellow { background-color: rgba(236, 191, 66, 0.39); }
+.select-value-color-green { background-color: rgba(123, 183, 129, 0.27); }
+.select-value-color-blue { background-color: rgba(93, 165, 206, 0.27); }
+.select-value-color-purple { background-color: rgba(168, 129, 197, 0.27); }
+.select-value-color-pink { background-color: rgba(225, 136, 179, 0.27); }
+.select-value-color-red { background-color: rgba(244, 171, 159, 0.4); }
+
+.checkbox {
+	display: inline-flex;
+	vertical-align: text-bottom;
+	width: 16;
+	height: 16;
+	background-size: 16px;
+	margin-left: 2px;
+	margin-right: 5px;
+}
+
+.checkbox-on {
+	background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Crect%20width%3D%2216%22%20height%3D%2216%22%20fill%3D%22%2358A9D7%22%2F%3E%0A%3Cpath%20d%3D%22M6.71429%2012.2852L14%204.9995L12.7143%203.71436L6.71429%209.71378L3.28571%206.2831L2%207.57092L6.71429%2012.2852Z%22%20fill%3D%22white%22%2F%3E%0A%3C%2Fsvg%3E");
+}
+
+.checkbox-off {
+	background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2016%2016%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Crect%20x%3D%220.75%22%20y%3D%220.75%22%20width%3D%2214.5%22%20height%3D%2214.5%22%20fill%3D%22white%22%20stroke%3D%22%2336352F%22%20stroke-width%3D%221.5%22%2F%3E%0A%3C%2Fsvg%3E");
+}
+	
+</style></head><body><article id="23289981-db34-8014-a2de-c8401a2709f0" class="page sans"><header><h1 class="page-title">Pandas &amp; Polars RAM-efficient Usage</h1><p class="page-description"></p></header><div class="page-body"><h1 id="23289981-db34-806d-8a2b-da1d8efcb396" class="">1. RAM-efficient Usage Overview</h1><p id="23589981-db34-80d7-a121-c34deba1b5e3" class="">This instruction introduces the RAM-efficient usage tips in Pandas and Polars. Pandas and Polars are widely used Python packages in data analysis. Pandas is efficient for its abundant functionalities while Polars is efficient in large-scale dataset process. </p><p id="23289981-db34-80a6-ada7-d6d35a1a6c7c" class="">RAM-efficient usage requires the understanding of the following three aspects: </p><ol type="1" id="23289981-db34-80a4-ab97-f0b37def950c" class="numbered-list" start="1"><li>Use RAM-efficient settings and configurations</li></ol><ol type="1" id="23289981-db34-8045-8124-e389725b688d" class="numbered-list" start="2"><li>Understand the inner process of wrapped functionalities &amp; avoid cases of RAM-abuse</li></ol><ol type="1" id="23289981-db34-800f-9bfc-ffdcb3b765ee" class="numbered-list" start="3"><li>Correctly monitor the RAM usage</li></ol><p id="23289981-db34-80a8-9822-c4a0c13f0af5" class="">This instruction introduce the usage of Pandas and Polars from the above aspects. </p><hr id="23289981-db34-80ef-b80a-f21199cd2dda"/><h1 id="23289981-db34-80bc-ad4c-cf842643ccc4" class="">2. Polars</h1><hr id="23289981-db34-808c-8df8-e1a2db96f9d3"/><h2 id="23289981-db34-8085-975d-eaf320e8ced8" class="">2.1. Polars Settings</h2><ol type="1" id="23289981-db34-80bf-86c4-c337a40131ae" class="numbered-list" start="1"><li>To use Arrow-backed sources with zero-copy views and memory duplication, set <code>memory_map=True</code></li></ol><ol type="1" id="23289981-db34-8029-8810-eaaf0865b87d" class="numbered-list" start="2"><li>Use streaming engine to avoid extra copies. set <code>streaming=True</code></li></ol><ol type="1" id="23289981-db34-80a9-988c-c34c2cd10e81" class="numbered-list" start="3"><li>Use lazy expressions to optimize out redundant operations. e.g. <code>df.lazy()</code></li></ol><ol type="1" id="23289981-db34-8014-9848-e4f5abf958e7" class="numbered-list" start="4"><li>I/O memory efficiency. Set specific columns when reading dataset. </li></ol><ol type="1" id="23589981-db34-80d9-8dcb-de76f482d15d" class="numbered-list" start="5"><li>Use proper dtypes to narrow data types. <code>pl.Int8</code>, <code>pl.Categorical</code>  etc. </li></ol><h2 id="23289981-db34-80eb-976d-c8f30bd4378c" class="">2.2. Polars Functions RAM</h2><ol type="1" id="23289981-db34-8094-86b4-dfebe6bf2ec0" class="numbered-list" start="1"><li>I/O reads only necessary columns<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha512-7Z9J3l1+EYfeaPKcGXu3MS/7T+w19WtKQY/n+xzmw4hZhJ9tyYmcUS+4QqAlzhicE5LAfMQSF3iFTK9bQdTxXg==" crossorigin="anonymous" referrerPolicy="no-referrer"></script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" integrity="sha512-tN7Ec6zAFaVSG3TpNAKtk4DOHNpSwKHxxrsiw4GHKESGPs5njn/0sMCUMl2svV4wo4BK/rCP7juYz+zx+l6oeQ==" crossorigin="anonymous" referrerPolicy="no-referrer"/><pre id="23289981-db34-80c8-8aec-d6ebc41195e5" class="code"><code class="language-Python">df = pl.read_parquet(&quot;data.parquet&quot;, columns=[&quot;col1&quot;, &quot;col2&quot;]) </code></pre></li></ol><ol type="1" id="23289981-db34-80d3-9e9f-de7040deb66e" class="numbered-list" start="3"><li>Use streaming engines. Streaming engine loads and processes the dataset chunk-by-chunk, which make good usage of RAM. <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha512-7Z9J3l1+EYfeaPKcGXu3MS/7T+w19WtKQY/n+xzmw4hZhJ9tyYmcUS+4QqAlzhicE5LAfMQSF3iFTK9bQdTxXg==" crossorigin="anonymous" referrerPolicy="no-referrer"></script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" integrity="sha512-tN7Ec6zAFaVSG3TpNAKtk4DOHNpSwKHxxrsiw4GHKESGPs5njn/0sMCUMl2svV4wo4BK/rCP7juYz+zx+l6oeQ==" crossorigin="anonymous" referrerPolicy="no-referrer"/><pre id="23289981-db34-8053-a988-ce564fd248c8" class="code"><code class="language-Python">df = pl.read_parquet(&quot;data.parquet&quot;, use_pyarrow=True)
+streaming_result = (
+    df.lazy()
+    .groupby(&quot;category&quot;)
+    .agg(pl.col(&quot;amount&quot;).sum())
+    .collect(streaming=True)
+)</code></pre></li></ol><ol type="1" id="23289981-db34-80b7-bfdc-e3bca33a8d32" class="numbered-list" start="4"><li>Use vectorization, avoid using apply for column operations<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha512-7Z9J3l1+EYfeaPKcGXu3MS/7T+w19WtKQY/n+xzmw4hZhJ9tyYmcUS+4QqAlzhicE5LAfMQSF3iFTK9bQdTxXg==" crossorigin="anonymous" referrerPolicy="no-referrer"></script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" integrity="sha512-tN7Ec6zAFaVSG3TpNAKtk4DOHNpSwKHxxrsiw4GHKESGPs5njn/0sMCUMl2svV4wo4BK/rCP7juYz+zx+l6oeQ==" crossorigin="anonymous" referrerPolicy="no-referrer"/><pre id="23289981-db34-8067-bf25-de45a3404b07" class="code"><code class="language-Python"># use
+df.with_columns([(pl.col(&quot;x&quot;) ** 2).alias(&quot;x_square&quot;)])
+# do not use apply
+df.with_columns([pl.col(&quot;X&quot;).apply(lambda x: x**2)])</code></pre></li></ol><ol type="1" id="23289981-db34-80f8-9ff1-dbbdead39564" class="numbered-list" start="5"><li>Be aware of wrappers and RAM efficiency</li></ol><table id="23289981-db34-800f-a468-ec722f78cc84" class="simple-table"><tbody><tr id="23289981-db34-803e-a658-c338ee123e9e"><td id="^v}a" class="" style="width:224px">Function Name</td><td id="sjcS" class="" style="width:159px">Data copy</td><td id="VRhq" class="" style="width:326px">Remarks (RAM)</td></tr><tr id="23289981-db34-80ba-a48c-fb089871a904"><td id="^v}a" class="" style="width:224px">df.clone()</td><td id="sjcS" class="" style="width:159px">deepcopy * 1</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-red_background">RAM-unfriendly, fully copies all buffers</mark></td></tr><tr id="23289981-db34-8032-90a3-e9af3e1b58e6"><td id="^v}a" class="" style="width:224px">df.select()<br/>df.filter()<br/>df.with_columns()<br/>df.join()<br/></td><td id="sjcS" class="" style="width:159px">1. no immediate copy of data because of Arrow’s zero-copy chunk<br/>2. copy of metadata * 1<br/>3. new chucnks<br/>4. buffers<br/></td><td id="VRhq" class="" style="width:326px"><mark class="highlight-yellow_background">Can be improved by avoid using Eager Mode</mark></td></tr><tr id="23289981-db34-8054-8e16-d321b09f4a3c"><td id="^v}a" class="" style="width:224px">df.lazy() </td><td id="sjcS" class="" style="width:159px">no copy</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-teal_background">Recommended</mark></td></tr><tr id="23289981-db34-8033-9185-ec643d85b00d"><td id="^v}a" class="" style="width:224px">df.extend()<br/>df.vstack()<br/>df.hstack()<br/></td><td id="sjcS" class="" style="width:159px">in_place=True, only copy existing buffers<br/>in_place=False, copy data<br/></td><td id="VRhq" class="" style="width:326px"><mark class="highlight-yellow_background">Use with awareness</mark></td></tr><tr id="23289981-db34-80f4-b4d1-c4e341795846"><td id="^v}a" class="" style="width:224px">df.drop_in_place()</td><td id="sjcS" class="" style="width:159px">no copy at all</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-teal_background">Good to use</mark></td></tr><tr id="23289981-db34-8088-9f28-d1cfdbcaf65b"><td id="^v}a" class="" style="width:224px">df.drop()</td><td id="sjcS" class="" style="width:159px">copy metadata<br/>no copy of data<br/></td><td id="VRhq" class="" style="width:326px"><mark class="highlight-teal_background">Good to use</mark></td></tr><tr id="23289981-db34-80b5-9f98-d7235bec766d"><td id="^v}a" class="" style="width:224px">df.to_pandas()<br/>df.to_dicts()<br/>df.rows()<br/></td><td id="sjcS" class="" style="width:159px">copy every thing to other structures </td><td id="VRhq" class="" style="width:326px"><mark class="highlight-red_background">Bad to use</mark></td></tr><tr id="23289981-db34-8051-b392-c4239f47f5f4"><td id="^v}a" class="" style="width:224px">df.apply()<br/>df.map_rows()<br/></td><td id="sjcS" class="" style="width:159px">copy and cast data</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-red_background">Bad to use</mark></td></tr></tbody></table><h2 id="23289981-db34-80de-b6fc-e9052a2935a6" class="">2.3. Polars Memory Monitor</h2><p id="23289981-db34-80d6-ad2d-ea385cb7896b" class="">use estimated_size() to measure the arrow-based size. </p><script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha512-7Z9J3l1+EYfeaPKcGXu3MS/7T+w19WtKQY/n+xzmw4hZhJ9tyYmcUS+4QqAlzhicE5LAfMQSF3iFTK9bQdTxXg==" crossorigin="anonymous" referrerPolicy="no-referrer"></script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" integrity="sha512-tN7Ec6zAFaVSG3TpNAKtk4DOHNpSwKHxxrsiw4GHKESGPs5njn/0sMCUMl2svV4wo4BK/rCP7juYz+zx+l6oeQ==" crossorigin="anonymous" referrerPolicy="no-referrer"/><pre id="23289981-db34-80cf-b6aa-d4ca408aa1f8" class="code"><code class="language-Python">df.estimated_size() / 1024**2 # MB</code></pre><hr id="23289981-db34-80b6-9d1e-c5f7d46556ac"/><h1 id="23289981-db34-80f8-a876-e69736ab7ffc" class="">3. Pandas</h1><h2 id="23589981-db34-80c5-ad2e-fe693ab099e0" class="">3.1. Settings</h2><ol type="1" id="23589981-db34-807b-b566-ed98d9d196f5" class="numbered-list" start="1"><li>Use appropriate dtypes to save RAM. <table id="23589981-db34-80ab-9a5c-fb815fcb0402" class="simple-table"><tbody><tr id="23589981-db34-8006-917c-db0cbc9b3162"><td id="VB}D" class="">Original</td><td id="erli" class="">New Type</td><td id="Ix_H" class="">RAM Save</td></tr><tr id="23589981-db34-80a9-a52a-e254282f8d13"><td id="VB}D" class="">float64 (default)</td><td id="erli" class="">float32</td><td id="Ix_H" class="">50%</td></tr><tr id="23589981-db34-8031-9b91-dd67206051d5"><td id="VB}D" class="">string / object of classes</td><td id="erli" class="">category</td><td id="Ix_H" class="">depends on number of categories</td></tr><tr id="23589981-db34-80fd-8bcf-e07b402d5f66"><td id="VB}D" class="">int64, float64 of sparse array</td><td id="erli" class="">pandas sparse dtypes</td><td id="Ix_H" class="">depends on sparsity</td></tr></tbody></table></li></ol><script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha512-7Z9J3l1+EYfeaPKcGXu3MS/7T+w19WtKQY/n+xzmw4hZhJ9tyYmcUS+4QqAlzhicE5LAfMQSF3iFTK9bQdTxXg==" crossorigin="anonymous" referrerPolicy="no-referrer"></script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" integrity="sha512-tN7Ec6zAFaVSG3TpNAKtk4DOHNpSwKHxxrsiw4GHKESGPs5njn/0sMCUMl2svV4wo4BK/rCP7juYz+zx+l6oeQ==" crossorigin="anonymous" referrerPolicy="no-referrer"/><pre id="23589981-db34-8078-a683-fd3091a73263" class="code"><code class="language-Python"># examples of data type casting
+## to category
+df = pd.DataFrame({
+    &quot;fruit&quot;: np.random.choice([&quot;cat1&quot;, &quot;cat2&quot;, &quot;cat3&quot;, &quot;cat4&quot;], size=100000)
+})
+print(df.memory_usage(deep=True).sum() / 1024**2)        # 5.98 MB
+df_cat = df.astype(&quot;category&quot;)
+print(df_cat.memory_usage(deep=True).sum() / 1024**2)    # 0.09 MB
+## to sparse dtypes
+df = pd.DataFrame({
+    &quot;mostly_zero&quot;: np.random.choice([0, 0, 0, 0, 0, 1], size=100000)
+})
+print(df.memory_usage(deep=True).sum() / 1024**2)        # 0.76 MB
+df_sparse = df.astype(pd.SparseDtype(&quot;int64&quot;, fill_value=0))
+print(df_sparse.memory_usage(deep=True).sum() / 1024**2) # 0.19MB</code></pre><ol type="1" id="23589981-db34-80c7-8cbb-fb8a55c64b08" class="numbered-list" start="2"><li>Void using <code>.convert_dtypes()</code> to automatically convert dtypes since it convert C-level ndarray backing (RAM-efficient) to pandas object. </li></ol><ol type="1" id="23589981-db34-8010-90ac-e941dbeda565" class="numbered-list" start="3"><li>Use <code>inplace</code> to avoid copies </li></ol><ol type="1" id="23589981-db34-8085-b8eb-f955a6753693" class="numbered-list" start="4"><li>Use index and MultiIndex to enhance efficiency to avoid extra copies. </li></ol><ol type="1" id="23589981-db34-8053-9cab-c9b6cf4df20e" class="numbered-list" start="5"><li>Use vectorization instead of Python-level for-loop<ol type="a" id="23589981-db34-80b6-9c81-ee0a48964422" class="numbered-list" start="1"><li>Avoid <code>apply</code> → Python-level loop</li></ol><ol type="a" id="23589981-db34-807f-956e-f77f014d683c" class="numbered-list" start="2"><li><code>np.where</code> / <code>np.select</code> instead of pandas logic </li></ol><ol type="a" id="23589981-db34-8077-8a6e-c073878282d9" class="numbered-list" start="3"><li><code>agg()</code> and <code>transform()</code> are vectorized</li></ol></li></ol><h2 id="23289981-db34-80a0-bc6d-dbd2f4c23653" class="">3.2. Pandas Functions RAM</h2><table id="23589981-db34-80a8-9357-c27da5002339" class="simple-table"><tbody><tr id="23589981-db34-800e-a8a6-fdae676d080c"><td id="^v}a" class="" style="width:224px">Function Name</td><td id="sjcS" class="" style="width:159px">Data copy</td><td id="VRhq" class="" style="width:326px">Remarks (RAM)</td></tr><tr id="23589981-db34-800f-bde1-de0840a1d401"><td id="^v}a" class="" style="width:224px">pd.drop()</td><td id="sjcS" class="" style="width:159px">copy object</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-teal_background">use inplace=True to avoid copy</mark></td></tr><tr id="23589981-db34-80d8-86b6-c76494b77a68"><td id="^v}a" class="" style="width:224px">pd.isna()<br/>pd.notna()<br/>pd[’col’] &gt; 0<br/>pd[’col’].astype(bool)<br/>pd[’col’].map(xxx)<br/>pd[’col’].fillna(xxx)<br/>pd[’col’].diff()<br/>pd[’col’].rolling(n).mean()<br/>pd[’col’].cumsum()<br/></td><td id="sjcS" class="" style="width:159px">add a columns</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-teal_background">use them</mark></td></tr><tr id="23589981-db34-8059-a26f-e20eefcf6728"><td id="^v}a" class="" style="width:224px">pd.merge()<br/>pd.concat()<br/></td><td id="sjcS" class="" style="width:159px">copy full data</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-yellow_background">Use with awareness</mark></td></tr><tr id="23589981-db34-80c4-9416-c5397279db07"><td id="^v}a" class="" style="width:224px">df.astype(dtype)</td><td id="sjcS" class="" style="width:159px">copy full data</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-yellow_background">Use with awareness</mark></td></tr><tr id="23589981-db34-8007-a3ae-c12a3c212091"><td id="^v}a" class="" style="width:224px">pd.pivot()</td><td id="sjcS" class="" style="width:159px">copy full data</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-yellow_background">use with awareness</mark></td></tr><tr id="23589981-db34-800c-b72b-c66561375861"><td id="^v}a" class="" style="width:224px">pd.sort_values()</td><td id="sjcS" class="" style="width:159px">copy full data</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-teal_background">use inpalce=True to avoid copy</mark></td></tr><tr id="23589981-db34-8080-b89e-d67f92f3f42d"><td id="^v}a" class="" style="width:224px">df.apply()</td><td id="sjcS" class="" style="width:159px">may copy a lot of data</td><td id="VRhq" class="" style="width:326px"><mark class="highlight-red_background">avoid use</mark></td></tr></tbody></table><h2 id="23589981-db34-809a-b8f0-c26d6c89052c" class="">3.3. Pandas Memory Monitor</h2><p id="23589981-db34-808d-ac4c-ca52e9871477" class="">to monitor dataframe memory usage</p><script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js" integrity="sha512-7Z9J3l1+EYfeaPKcGXu3MS/7T+w19WtKQY/n+xzmw4hZhJ9tyYmcUS+4QqAlzhicE5LAfMQSF3iFTK9bQdTxXg==" crossorigin="anonymous" referrerPolicy="no-referrer"></script><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" integrity="sha512-tN7Ec6zAFaVSG3TpNAKtk4DOHNpSwKHxxrsiw4GHKESGPs5njn/0sMCUMl2svV4wo4BK/rCP7juYz+zx+l6oeQ==" crossorigin="anonymous" referrerPolicy="no-referrer"/><pre id="23589981-db34-80cc-8dd9-d56fa232d840" class="code"><code class="language-Python">mem_bytes = df.memory_usage(deep=True).sum()
+mem_mb = mem_bytes / 1024**2  # MB</code></pre><p id="23289981-db34-8095-98d9-e3010b4ab9b8" class="">
+</p><p id="23289981-db34-80cf-bf23-d05d28d4833b" class="">
+</p><p id="23289981-db34-800d-ad73-f1bcf449aa09" class="">
+</p></div></article><span class="sans" style="font-size:14px;padding-top:2em"></span></body></html>
